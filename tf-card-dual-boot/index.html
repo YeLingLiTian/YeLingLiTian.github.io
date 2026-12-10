@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RK3588 平板 TF 卡双系统原理：不刷机、零风险跑 Ubuntu - YeLing 的技术博客</title>
+    <meta name="description" content="通过 TF 卡实现平板双系统：插卡进 Ubuntu、拔卡回鸿蒙，内部 eMMC 零写入。从启动链原理到分区 ID 撞车、黑屏定位的完整记录。" />
+    <link rel="icon" href="/img/favicon.png" />
+    <link rel="stylesheet" href="/post.css" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="/">
+                <span class="brand-mark">YL</span>
+                <span class="brand-name">YeLing</span>
+            </a>
+            <a class="back-link" href="/">← 返回首页</a>
+        </div>
+    </header>
+
+    <article class="article">
+        <header class="article-header">
+            <div class="article-date">2026-12-10</div>
+            <h1 class="article-title">RK3588 平板 TF 卡双系统原理：不刷机、零风险跑 Ubuntu</h1>
+            <div class="article-meta">RK3588 · TF 卡 · 双系统 · U-Boot · Ubuntu</div>
+        </header>
+
+        <div class="content">
+            <h2>一、先说结论</h2>
+            <p>把一张 TF 卡插进平板，关机再开机，屏幕自动进入 Ubuntu 桌面，触摸可以正常点；拔掉卡再开机，回到原来的鸿蒙系统，和平板买来时一样。平板内部存储（eMMC）一个字节都没改，所以不存在「刷坏了变砖」的风险。整个 Ubuntu 系统、桌面、设置全部住在卡里，卡拔掉就等于系统不存在。</p>
+
+            <h2>二、为什么做「双系统」，而不是直接刷机</h2>
+            <p>这是整个方案最关键的一个决定。直接刷机技术上可行，但有一个致命问题：<strong>厂家不提供鸿蒙回退包，失败不可逆</strong>。</p>
+            <p>用 TF 卡的思路则是：把整套系统装在一张卡里，平板内部的 eMMC 完全不碰。</p>
+            <ul>
+                <li>卡上的系统坏了 → 换一张卡，或者拔卡，平板立刻回到鸿蒙</li>
+                <li>想恢复鸿蒙 → 拔卡就行，不需要刷机、不需要任何工具</li>
+                <li>最坏的结果只是「废一张卡」（几十块钱），而不是「废一台平板」</li>
+            </ul>
+
+            <h3>双系统是怎么「自动选」的</h3>
+            <p>平板上电时，芯片里固化的启动程序会按顺序找可启动的介质：<strong>先看 SD 卡，再看内部存储</strong>。卡上有完整的引导程序 + 内核 + 系统 → 就从卡启动 Ubuntu；卡上没有可启动的内容（或没插卡）→ 自然回落到内部存储，启动鸿蒙。</p>
+            <p>所以「双系统」不是装了两套系统，而是两套系统各住各的地方，开机时按有没有卡来选，互不知情、互不影响。</p>
+
+            <h2>三、原理（用大白话讲）</h2>
+            <p>一次「插卡开机」，机器内部大致经历：</p>
+            <ol>
+                <li><strong>芯片固化的启动程序</strong>按顺序探测介质（SD 卡优先）</li>
+                <li><strong>U-Boot</strong>从卡上加载，读取启动参数</li>
+                <li><strong>内核</strong>被加载，挂载根文件系统</li>
+                <li><strong>系统服务 + 桌面</strong>依次拉起，最终显示桌面</li>
+            </ol>
+
+            <h3>一个容易踩的坑：分区 ID 撞车</h3>
+            <p>厂家镜像里，启动参数写的是「根分区 = <code>PARTUUID=614e0000-0000</code>」。这个值指向的是平板<strong>内部存储</strong>里的系统分区。如果照抄不改，卡上的 Ubuntu 会去挂内部存储——那就变成「用卡启动、却操作平板自己的系统盘」，风险极高。</p>
+            <p>所以必须把卡上系统分区的 ID 换成独有值（本次用 <code>7c3a0000-0000</code>），并同步修改启动参数，让它指向卡。</p>
+
+            <h2>四、黑屏是怎么解决的（卡得最久的地方）</h2>
+            <p>屏幕一直黑，原因有三层：</p>
+            <ul>
+                <li>内核里没编「控制台显示」功能（<code>fbcon</code>），内核启动信息只往串口走，屏幕什么都不显示</li>
+                <li>图形界面默认走显卡加速（glamor），但 GPU 驱动（Mali G610 + panfork Mesa）与这个内核不匹配，一初始化就崩溃</li>
+                <li>厂家镜像自身不自洽：内核是 5.10，而系统里的驱动模块是给 6.1 内核编的</li>
+            </ul>
+            <p>最终的解法不是修好 GPU，而是<strong>绕开它</strong>——退回软件渲染。桌面可用，代价是视频和 3D 会卡。</p>
+            <blockquote><p>重要经验：跨内核版本换内核必须同时换设备树，否则会造成文件系统损坏。最终没有走这条路。</p></blockquote>
+
+            <h2>五、怎么用（傻瓜操作）</h2>
+            <h3>进 Ubuntu</h3>
+            <ol>
+                <li>卡插在平板里（有字一面朝上，插到底）</li>
+                <li>拔掉 USB 线（插着线的话，关机会变成自动重启）</li>
+                <li>长按电源键关机</li>
+                <li>再按电源键开机</li>
+                <li>等约 1–2 分钟，屏幕自动出现桌面（会先黑一会儿，正常）</li>
+            </ol>
+            <h3>回鸿蒙</h3>
+            <ol>
+                <li>关机（先拔 USB 线）</li>
+                <li>把卡拔出来</li>
+                <li>开机——直接进鸿蒙，和原来一模一样</li>
+            </ol>
+
+            <h2>六、出问题了怎么办</h2>
+            <p><strong>卡启动失败 / 黑屏不出桌面</strong>：先别慌，也不会损坏平板——拔 USB 线、关机、拔卡、开机，正常进鸿蒙。平板本身永远是安全的，因为内部存储从头到尾没被写过。</p>
+            <p><strong>插着 USB 线调试（最有用的后门）</strong>：插卡进 Ubuntu 后把 USB 线插到电脑，会出现一个串口（COM3，115200），打开就是 root 权限命令行。换句话说，屏幕坏了也能救。</p>
+
+            <h2>七、技术参数（给技术对接用）</h2>
+            <table>
+                <thead>
+                    <tr><th>项目</th><th>参数</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>平台</td><td>RK3588</td></tr>
+                    <tr><td>屏幕</td><td>横屏 1920×1200</td></tr>
+                    <tr><td>系统</td><td>Ubuntu 24.04（镜像 12.4 GB）</td></tr>
+                    <tr><td>渲染</td><td>软件渲染（GPU 驱动不匹配）</td></tr>
+                    <tr><td>无线</td><td>WiFi / 蓝牙未打通（驱动模块版本不匹配）</td></tr>
+                    <tr><td>时间</td><td>无 RTC 电池，需手动或联网校时</td></tr>
+                </tbody>
+            </table>
+
+            <h2>八、如果后续要「量产级」</h2>
+            <p>建议向厂家要两样东西：与内核 5.10 匹配的 Mali GPU 用户态驱动（或直接要 6.1 内核 + 对应设备树）、WiFi / 蓝牙（bcmdhd）对应内核版本的模块。拿到这两样，性能问题可以一次性解决；否则软件渲染是当前最稳的折中。</p>
+        </div>
+    </article>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 YeLing. 记录思考，持续成长。</p>
+    </footer>
+</body>
+</html>

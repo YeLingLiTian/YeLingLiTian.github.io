@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YeLing 的技术博客</title>
+    <meta name="keywords" content="YeLing, 技术博客, 算法, LeetCode, 编程" />
+    <meta name="description" content="YeLing 的技术博客 —— 记录算法、编程与成长。" />
+    <meta name="author" content="YeLing" />
+    <link rel="preconnect" href="https://github.com" />
+    <link rel="icon" href="/img/favicon.png" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="#">
+                <span class="brand-mark">YL</span>
+                <span class="brand-name">YeLing</span>
+            </a>
+            <nav class="site-nav">
+                <a href="#posts" class="nav-link">文章</a>
+                <a href="#about" class="nav-link">关于</a>
+                <a href="https://github.com/YeLingLiTian" class="nav-link" target="_blank" rel="noopener">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero -->
+        <section class="hero">
+            <div class="container">
+                <h1 class="hero-title">你好，我是 <span class="highlight">YeLing</span>。</h1>
+                <p class="hero-subtitle">一个热爱编程、在算法与工程之间探索的技术学习者。<br />这里记录我的思考、踩坑与成长。</p>
+                <div class="hero-actions">
+                    <a href="#posts" class="btn btn-primary">阅读文章</a>
+                    <a href="https://github.com/YeLingLiTian" class="btn btn-ghost" target="_blank" rel="noopener">访问 GitHub</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 文章列表 -->
+        <section id="posts" class="posts-section">
+            <div class="container">
+                <h2 class="section-title">文章</h2>
+                <p class="section-desc">嵌入式实战与算法笔记，持续更新中。</p>
+
+                <div class="post-list">
+                    <a class="post-card" href="/kiosk/">
+                        <div class="post-date">2026-12-10</div>
+                        <h3 class="post-title">鸿蒙平板 Kiosk 改造实战：图标隐藏、跳过锁屏与后门编写</h3>
+                        <p class="post-excerpt">把 RK3588 鸿蒙平板锁成 Kiosk：隐藏状态栏与三键、开机自动跳过锁屏、编写隐藏维护后门。</p>
+                    </a>
+                    <a class="post-card" href="/tf-card-dual-boot/">
+                        <div class="post-date">2026-12-10</div>
+                        <h3 class="post-title">RK3588 平板 TF 卡双系统原理：不刷机、零风险跑 Ubuntu</h3>
+                        <p class="post-excerpt">一张卡插上跑 Ubuntu、拔掉回鸿蒙，内部 eMMC 零写入。从启动链原理到分区 ID 撞车与黑屏定位。</p>
+                    </a>
+                    <a class="post-card" href="/tf-card-plan/">
+                        <div class="post-date">2026-12-10</div>
+                        <h3 class="post-title">TF 卡双系统实施复盘：3–5 天计划的可行性论证</h3>
+                        <p class="post-excerpt">把双系统方案拆成可评审的 5 天实施计划，以及「先可回退、再谈功能」的方法论。</p>
+                    </a>
+                    <a class="post-card" href="/2022/03/08/哲学家进餐/">
+                        <div class="post-date">2022-03-08</div>
+                        <h3 class="post-title">哲学家进餐</h3>
+                        <p class="post-excerpt">经典并发问题：五位哲学家围绕圆桌进餐，如何避免死锁与饥饿。</p>
+                    </a>
+                    <a class="post-card" href="/2022/03/07/最小区间/">
+                        <div class="post-date">2022-03-07</div>
+                        <h3 class="post-title">最小区间</h3>
+                        <p class="post-excerpt">多路归并 + 滑动窗口，找出包含每个列表至少一个元素的最小区间。</p>
+                    </a>
+                    <a class="post-card" href="/2022/03/06/克隆图/">
+                        <div class="post-date">2022-03-06</div>
+                        <h3 class="post-title">克隆图</h3>
+                        <p class="post-excerpt">图的深拷贝：用哈希表记录已访问节点，DFS 或 BFS 完成克隆。</p>
+                    </a>
+                    <a class="post-card" href="/2022/03/05/前缀树/">
+                        <div class="post-date">2022-03-05</div>
+                        <h3 class="post-title">前缀树</h3>
+                        <p class="post-excerpt">Trie 字典树的实现：插入、查找与前缀匹配的高效字符串检索。</p>
+                    </a>
+                    <a class="post-card" href="/2022/03/04/天际线问题/">
+                        <div class="post-date">2022-03-04</div>
+                        <h3 class="post-title">天际线问题</h3>
+                        <p class="post-excerpt">扫描线 + 优先队列，求解城市天际线的关键转折点。</p>
+                    </a>
+                    <a class="post-card" href="/2021/09/02/罗马数字转整数/">
+                        <div class="post-date">2021-09-02</div>
+                        <h3 class="post-title">罗马数字转整数</h3>
+                        <p class="post-excerpt">模拟罗马数字规则，处理 IV、IX 等特殊组合的减法情况。</p>
+                    </a>
+                    <a class="post-card" href="/2021/09/02/爬楼梯/">
+                        <div class="post-date">2021-09-02</div>
+                        <h3 class="post-title">爬楼梯</h3>
+                        <p class="post-excerpt">经典动态规划入门：斐波那契数列的递推与优化。</p>
+                    </a>
+                    <a class="post-card" href="/2021/09/02/最大正方形/">
+                        <div class="post-date">2021-09-02</div>
+                        <h3 class="post-title">最大正方形</h3>
+                        <p class="post-excerpt">二维动态规划，求解矩阵中全为 1 的最大正方形面积。</p>
+                    </a>
+                    <a class="post-card" href="/2021/09/02/太平洋大西洋水流问题/">
+                        <div class="post-date">2021-09-02</div>
+                        <h3 class="post-title">太平洋大西洋水流问题</h3>
+                        <p class="post-excerpt">反向 DFS 从海岸线出发，找出能同时流向两大洋的格子。</p>
+                    </a>
+                    <a class="post-card" href="/2021/09/02/中序遍历/">
+                        <div class="post-date">2021-09-02</div>
+                        <h3 class="post-title">中序遍历</h3>
+                        <p class="post-excerpt">二叉树遍历基础：递归与迭代两种方式实现中序遍历。</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 关于 -->
+        <section id="about" class="about-section">
+            <div class="container">
+                <h2 class="section-title">关于</h2>
+                <div class="about-content">
+                    <p>Hi，我是 YeLing，一名热爱技术的学习者。这个博客用来记录我在算法、编程学习路上的笔记与思考。</p>
+                    <p>从刷题笔记开始，希望慢慢积累成一份属于自己的技术沉淀。欢迎通过 GitHub 或邮件与我交流。</p>
+                </div>
+                <div class="about-links">
+                    <a class="btn btn-ghost" href="https://github.com/YeLingLiTian" target="_blank" rel="noopener">GitHub</a>
+                    <a class="btn btn-ghost" href="mailto:963455266@qq.com">Email</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>&copy; 2021–2026 YeLing. 记录思考，持续成长。</p>
+        </div>
+    </footer>
+</body>
+</html>

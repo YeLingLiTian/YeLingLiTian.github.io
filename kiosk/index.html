@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>鸿蒙平板 Kiosk 改造实战：图标隐藏、跳过锁屏与后门编写 - YeLing 的技术博客</title>
+    <meta name="description" content="在 RK3588 鸿蒙平板上实现 Kiosk 模式：隐藏状态栏与三键、开机自动跳过锁屏、编写隐藏维护后门。记录完整的踩坑过程。" />
+    <link rel="icon" href="/img/favicon.png" />
+    <link rel="stylesheet" href="/post.css" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="/">
+                <span class="brand-mark">YL</span>
+                <span class="brand-name">YeLing</span>
+            </a>
+            <a class="back-link" href="/">← 返回首页</a>
+        </div>
+    </header>
+
+    <article class="article">
+        <header class="article-header">
+            <div class="article-date">2026-12-10</div>
+            <h1 class="article-title">鸿蒙平板 Kiosk 改造实战：图标隐藏、跳过锁屏与后门编写</h1>
+            <div class="article-meta">HarmonyOS · RK3588 · 开机自启 · 系统调试</div>
+        </header>
+
+        <div class="content">
+            <p>这是一个把 RK3588 鸿蒙平板「锁」成 Kiosk 模式的完整记录：开机直接进业务应用、隐藏状态栏和三键、锁屏自动跳过，最后再给维护人员留一个隐藏后门。目标设备是 CENAVA A10R-RK3588，系统 HiHopeOS-4.1.110。</p>
+
+            <h2>一、目标状态是什么样</h2>
+            <p>平板开机后不用任何操作，约 8 秒进入业务软件；底部三键和状态栏不显示，界面占满全屏。要维护时，按住屏幕左上角「时间」区域 5 秒（或快速连点 5 次），回到系统桌面并恢复三键。</p>
+            <p>一个关键的认知前提：<strong>锁屏组件并没有被删掉</strong>。开机时它照常出现，只是同一秒被脚本自动上滑掉了，肉眼基本看不到（严格说仍有不到 1 秒）。</p>
+
+            <h2>二、为什么分三层做</h2>
+            <p>Kiosk（把平板锁成只能跑一个程序）不是改一个开关就能成的事。能做文章的地方有三层，风险从低到高：</p>
+            <ul>
+                <li><strong>应用层</strong>：改应用自身的窗口和页面逻辑（最安全，立刻可见）</li>
+                <li><strong>系统服务层</strong>：改开机自启、锁屏触发时机</li>
+                <li><strong>系统 UI 层</strong>：动系统 UI 里的锁屏模块（风险最高）</li>
+            </ul>
+            <p>所以顺序是：先把应用层做完（安全、马上能看效果），再碰系统。</p>
+
+            <h2>三、实现过程（按实际推进顺序）</h2>
+
+            <h3>第 1 步：先摸设备，不动手</h3>
+            <p>用 <code>hdc</code> 连上平板，确认几件事：<code>hdc shell</code> 是 root（最高权限）、<code>/system</code> 是只读挂载、bootloader 已解锁（启动状态 orange）、系统里没有独立的锁屏 App。</p>
+            <blockquote><p>结论：能改，但改系统要先临时把 <code>/system</code> 挂成可写，改完必须挂回只读。</p></blockquote>
+
+            <h3>第 2 步：应用层（最安全的一层，先做）</h3>
+            <p>改了 <code>EntryAbility.ts</code> 和 <code>Index.ets</code> 两个文件：</p>
+            <ul>
+                <li>全屏，并把状态栏、底部三键都隐藏（<code>setWindowSystemBarEnable([])</code>）</li>
+                <li>前台屏幕常亮（<code>setWindowKeepScreenOn(true)</code>）</li>
+                <li>跳过原来的欢迎页，直接进主界面（<code>loadContent('pages/Index')</code>）</li>
+                <li>加隐藏后门（见第 5 步）</li>
+            </ul>
+            <p>装上新 HAP 后立刻能看到效果：全屏、无三键、直接进主界面。</p>
+
+            <h3>第 3 步：想「删锁屏」，发现删不动</h3>
+            <p>锁屏不在独立 App 里，而在系统 UI（<code>com.ohos.systemui</code>）的一个模块里：</p>
+            <ul>
+                <li>试 <code>bm disable</code> 禁用这个模块的 ability → 被拒绝（系统应用不允许禁用）</li>
+                <li>试直接停掉锁屏服务（<code>aa stop-service</code>）→ 命令返回成功，但锁屏窗口还在窗口列表里，不等于关掉了</li>
+            </ul>
+            <p>于是改思路：<strong>不删锁屏，让它在开机时自己滑走</strong>。这是「自动上滑」，不是「禁用锁屏」。</p>
+
+            <h3>第 4 步：开机自启，试了三版才成</h3>
+            <p>目标：开机时自动上滑 + 自动打开业务 App。做法是往 <code>/system/etc/init/</code> 加一个开机配置，让系统在启动时跑脚本。三次失败与调整：</p>
+            <ol>
+                <li><strong>新配置文件不生效</strong> —— 系统只在开机时读这些配置，加完必须重启。</li>
+                <li><strong>配置里的任务不触发</strong> —— 任务的 <code>name</code> 要写成 <code>param:事件名=true</code> 这种固定格式，系统才认。</li>
+                <li><strong>脚本命令行能跑、开机跑就失败</strong> —— 用系统 init 直接执行脚本时，<code>aa start</code> 一直报 <code>failed to start ability</code>；改成「注册一个系统服务来跑脚本」，并指定和 hdcd 相同的运行身份（<code>secon u:r:su:s0</code>），才成功。</li>
+            </ol>
+            <p>最后还调整了触发时机：一开始是「开机完成后再等 6 秒」，后来改成「锁屏一就绪立刻执行」，锁屏可见时间从约 5 秒压到不到 1 秒。</p>
+
+            <h3>第 5 步：后门（维护入口）</h3>
+            <p>在业务主界面的顶部栏做了个隐藏热区：</p>
+            <ul>
+                <li><strong>位置</strong>：左上角显示时间的那一整块（约 600×60 像素），不是只认那几个字</li>
+                <li><strong>触发</strong>：按住 5 秒，或快速连点 5 次</li>
+                <li><strong>动作</strong>：先把状态栏和三键恢复，再关闭自己（<code>terminateSelf()</code>）→ 回到系统桌面</li>
+            </ul>
+            <p>初版只挂在 14 像素高的文字上，手指很难点中，所以把热区放大、长按从 3 秒改成 5 秒。</p>
+
+            <h2>四、几个重要结论</h2>
+            <p>Codex 独立复核后确认了几点：锁屏模块的扩展名是 <code>com.ohos.systemui.screenlock.ServiceExtAbility</code>；<code>bootevent.lockscreen.ready=true</code> 是锁屏组件自己写进去的；锁屏样式配置 <code>screenlock.json</code> 内容只有 <code>{"mode":"1"}</code>，是选样式，没有关闭锁屏的选项。</p>
+            <blockquote><p>不建议为了「零闪现」去删锁屏组件；当前方案保留。</p></blockquote>
+
+            <h2>五、为什么不去「删掉锁屏」</h2>
+            <p>锁屏是系统 UI 的一个模块，系统 UI 是「多 HAP 打包」的整体。单独拿掉一个模块，轻则锁屏消失，重则状态栏、导航栏、甚至系统 UI 整个起不来。而且 <code>lockscreen.ready</code> 这个开机事件是锁屏组件自己写的，删掉它，其他等这个事件的开机流程可能卡住。换用「开机完成」做触发也不是绝对保险，伪造 <code>lockscreen.ready=true</code> 更危险。</p>
+            <p>结论：当前「自动上滑」是能验证、可回退的做法；零闪现属于另一个改造任务。</p>
+
+            <h2>六、已知限制</h2>
+            <ul>
+                <li>开机时锁屏仍会闪一下（不到 1 秒），不是彻底没有</li>
+                <li>按电源键熄屏后再亮屏，仍会回到锁屏，需要手动上滑</li>
+                <li>真断电冷启动还没测（重启测过 4 次），建议找机会完整验证一次</li>
+                <li>后门是隐藏的，没有界面提示，换人使用要口头告知</li>
+            </ul>
+
+            <h2>七、关键概念速查</h2>
+            <table>
+                <thead>
+                    <tr><th>术语</th><th>含义</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>HAP</td><td>HarmonyOS 应用安装包，类似 Android 的 APK</td></tr>
+                    <tr><td>hdc</td><td>鸿蒙设备调试工具，类比 Android 的 adb</td></tr>
+                    <tr><td>init.cfg</td><td>1 号进程 init 的配置，负责开机启动服务</td></tr>
+                    <tr><td>bootevent</td><td>开机里程碑事件，如「锁屏就绪」「开机完成」</td></tr>
+                    <tr><td>SystemUI</td><td>系统界面进程，管状态栏、导航栏、锁屏</td></tr>
+                    <tr><td>SELinux / secon</td><td>强制访问控制，secon 给进程指定身份标签</td></tr>
+                    <tr><td>uinput</td><td>输入注入工具，可模拟触摸、滑动、按键</td></tr>
+                </tbody>
+            </table>
+
+            <h2>八、如果以后要「彻底不出现锁屏」</h2>
+            <p>那是一个独立任务，不是改个参数能完成的。需要：找到厂商的禁锁能力或改固件源码、正确处理锁屏状态和开机就绪事件、把「业务自启」和「锁屏显示」解耦，并且先有一个不依赖系统 UI 的救援通道。只删 HAP、伪造事件或停一个扩展，都不算解决。</p>
+        </div>
+    </article>
+
+    <footer class="site-footer">
+        <p>&copy; 2026 YeLing. 记录思考，持续成长。</p>
+    </footer>
+</body>
+</html>
